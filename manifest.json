@@ -1,0 +1,17 @@
+{
+  "name": "VEE Player",
+  "short_name": "veeplay",
+  "start_url": "/veeplay/",
+  "scope": "/veeplay/",
+  "display": "standalone",
+  "background_color": "#0b0b0e",
+  "theme_color": "#0b0b0e",
+  "description": "Live Sports & TV Player by VEE — ecorplab.xyz",
+  "icons": [
+    {
+      "src": "https://v4hl.github.io/veeplay/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
