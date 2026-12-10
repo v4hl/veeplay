@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Sports &amp; TV Player</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0b0e;
+      --surface: #14141a;
+      --surface-2: #1c1c24;
+      --border: #262632;
+      --text: #f4f4f7;
+      --muted: #9898a8;
+      --accent: #a855f7;
+      --accent-soft: rgba(168, 85, 247, 0.15);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .container {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px;
+      flex: 1;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title { font-size: 1.15rem; font-weight: 700; margin: 0; }
+    .sub { font-size: 0.8rem; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input, .btn {
+      min-height: 38px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    .btn {
+      cursor: pointer;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn:hover, .btn:focus-visible, .card:focus-visible, .tab:focus-visible, .chip:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .player-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .player-head {
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .video-shell {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 70vh;
+      background: #000;
+    }
+    video { width: 100%; height: 100%; display: block; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 11, 14, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 8px;
+    }
+    .streams { padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+    }
+    .chip.active { border-color: var(--accent); background: var(--accent-soft); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tab {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.84rem;
+    }
+    .tab.active { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+    }
+    .card:hover { border-color: var(--accent); }
+    .poster {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #101015;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .poster img { width: 100%; height: 100%; object-fit: cover; }
+    .card-body { padding: 10px; }
+    .card-title { font-size: 0.88rem; font-weight: 600; }
+    .card-desc { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
+    .hidden { display: none !important; }
+    footer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 14px 16px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .footer-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .sig {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+      font-weight: 600;
+    }
+    .dz-flag {
+      display: inline-block;
+      width: 20px;
+      height: 14px;
+      border-radius: 2px;
+      overflow: hidden;
+      vertical-align: middle;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1 class="title" id="sourceName">Live Sports &amp; TV</h1>
+        <div class="sub" id="status">Syncing encrypted channels...</div>
+      </div>
+
+      <div class="controls">
+        <select id="sourceSelect" class="hidden" aria-label="Choose source"></select>
+        <input type="search" id="search" placeholder="Search match, team, or channel..." />
+        <button type="button" id="refreshBtn" class="btn">Refresh</button>
+      </div>
+    </div>
+
+    <div id="playerBox" class="player-box hidden">
+      <div class="player-head">
+        <div>
+          <strong id="eventTitle">Select a channel or match</strong>
+          <div class="sub" id="eventSub"></div>
+        </div>
+        <div class="controls">
+          <button type="button" id="copyLinkBtn" class="btn">Copy Link</button>
+          <a id="vlcLink" href="#" class="btn btn-primary">Open in VLC</a>
+          <button type="button" id="closePlayerBtn" class="btn">Close</button>
+        </div>
+      </div>
+
+      <div class="video-shell">
+        <video id="video" controls playsinline autoplay></video>
+        <div id="overlay" class="overlay hidden">
+          <strong id="overlayTitle">Loading stream...</strong>
+          <span class="sub" id="overlayMsg"></span>
+        </div>
+      </div>
+
+      <div id="streams" class="streams"></div>
+    </div>
+
+    <div id="tabs" class="tabs"></div>
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <footer>
+    <div class="footer-inner">
+      <div class="sig">
+        <span>Built by <strong>VEE</strong></span>
+        <span>&bull;</span>
+        <a href="https://ecorplab.xyz" target="_blank" rel="noopener noreferrer">ecorplab.xyz</a>
+        <svg class="dz-flag" viewBox="0 0 30 20" aria-label="Algeria Flag">
+          <rect width="15" height="20" x="0" y="0" fill="#006233"/>
+          <rect width="15" height="20" x="15" y="0" fill="#ffffff"/>
+          <circle cx="15" cy="10" r="5" fill="#d21034"/>
+          <circle cx="16.3" cy="10" r="4" fill="#ffffff"/>
+          <path d="M16.3 10 A4 4 0 0 1 12.8 6.5 A5 5 0 0 0 12.8 13.5 A4 4 0 0 1 16.3 10 Z" fill="#d21034"/>
+          <polygon points="17.8,10 16.1,10.55 16.65,8.85 17.2,10.55 15.5,9.45" fill="#d21034"/>
+        </svg>
+        <span>DZ</span>
+      </div>
+      <div>
+        <a href="https://ko-fi.com/wall_v" target="_blank" rel="noopener noreferrer">Support the Project</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // === CONFIGURE THESE TWO VALUES ===
+      var ENCRYPTED_FEED_URL = "https://gist.githubusercontent.com/v4hl/dc0985ac1422b1108f69edea60796b28/raw/gistfile1.txt";
+      var SECRET_PASSPHRASE  = "secret";
+      // ==================================
+
+      var PREMIUM_RE = /\b(premium|vip|pro|paid|ppv|subscribe|subscription)\b|مدفوع|بريميوم|اشتراك/i;
+
+      var state = {
+        hidePremium: true,
+        feeds: [],
+        baseUrl: "",
+        catalogs: [],
+        activeCatalog: null,
+        metas: [],
+        currentStreamUrl: "",
+        hls: null
+      };
+
+      var el = {
+        sourceName: document.getElementById("sourceName"),
+        status: document.getElementById("status"),
+        sourceSelect: document.getElementById("sourceSelect"),
+        search: document.getElementById("search"),
+        refreshBtn: document.getElementById("refreshBtn"),
+        playerBox: document.getElementById("playerBox"),
+        eventTitle: document.getElementById("eventTitle"),
+        eventSub: document.getElementById("eventSub"),
+        copyLinkBtn: document.getElementById("copyLinkBtn"),
+        vlcLink: document.getElementById("vlcLink"),
+        closePlayerBtn: document.getElementById("closePlayerBtn"),
+        video: document.getElementById("video"),
+        overlay: document.getElementById("overlay"),
+        overlayTitle: document.getElementById("overlayTitle"),
+        overlayMsg: document.getElementById("overlayMsg"),
+        streams: document.getElementById("streams"),
+        tabs: document.getElementById("tabs"),
+        grid: document.getElementById("grid")
+      };
+
+      function fromB64(str) {
+        var bin = atob(str);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+
+      function isSafeHttpUrl(url) {
+        return typeof url === "string" && /^https?:\/\//i.test(url.trim());
+      }
+
+      function esc(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function isPremium(item) {
+        if (!state.hidePremium || !item) return false;
+        var blob = [item.name, item.title, item.description, item.url].join(" ");
+        return PREMIUM_RE.test(blob);
+      }
+
+      async function decryptFeedsPayload(envelope, passphrase) {
+        var enc = new TextEncoder();
+        var baseKey = await crypto.subtle.importKey(
+          "raw",
+          enc.encode(passphrase),
+          "PBKDF2",
+          false,
+          ["deriveKey"]
+        );
+        var key = await crypto.subtle.deriveKey(
+          { name: "PBKDF2", salt: fromB64(envelope.s), iterations: 120000, hash: "SHA-256" },
+          baseKey,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["decrypt"]
+        );
+        var plain = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: fromB64(envelope.i) },
+          key,
+          fromB64(envelope.d)
+        );
+        return JSON.parse(new TextDecoder().decode(plain));
+      }
+
+      function destroyPlayer() {
+        if (state.hls) {
+          state.hls.destroy();
+          state.hls = null;
+        }
+        el.video.pause();
+        el.video.removeAttribute("src");
+        el.video.load();
+      }
+
+      function setOverlay(show, title, msg) {
+        el.overlay.classList.toggle("hidden", !show);
+        el.overlayTitle.textContent = title || "";
+        el.overlayMsg.textContent = msg || "";
+      }
+
+      function playStream(stream, chipBtn) {
+        destroyPlayer();
+        var chips = el.streams.querySelectorAll(".chip");
+        for (var i = 0; i < chips.length; i++) chips[i].classList.remove("active");
+        if (chipBtn) chipBtn.classList.add("active");
+
+        var url = stream && stream.url ? stream.url.trim() : "";
+        state.currentStreamUrl = isSafeHttpUrl(url) ? url : "";
+
+        if (!state.currentStreamUrl) {
+          setOverlay(true, "No valid stream URL", "Try another server button below.");
+          return;
+        }
+
+        el.vlcLink.href = "vlc://" + state.currentStreamUrl;
+        setOverlay(true, "Connecting to stream...", stream.name || "");
+
+        if (window.Hls && Hls.isSupported()) {
+          var hls = new Hls({ lowLatencyMode: true });
+          state.hls = hls;
+          hls.attachMedia(el.video);
+          hls.on(Hls.Events.MEDIA_ATTACHED, function () { hls.loadSource(state.currentStreamUrl); });
+          hls.on(Hls.Events.MANIFEST_PARSED, function () {
+            setOverlay(false);
+            el.video.play().catch(function () {});
+          });
+          hls.on(Hls.Events.ERROR, function (_e, data) {
+            if (data.fatal) {
+              destroyPlayer();
+              setOverlay(true, "Stream blocked or offline", "Click Open in VLC or Copy Link to play externally.");
+            }
+          });
+        } else if (el.video.canPlayType("application/vnd.apple.mpegurl")) {
+          el.video.src = state.currentStreamUrl;
+          el.video.onloadedmetadata = function () {
+            setOverlay(false);
+            el.video.play().catch(function () {});
+          };
+        } else {
+          setOverlay(true, "Browser HLS unsupported", "Click Open in VLC to watch externally.");
+        }
+      }
+
+      function openEvent(meta) {
+        el.playerBox.classList.remove("hidden");
+        el.eventTitle.textContent = meta.name || "Live Stream";
+        el.eventSub.textContent = meta.description || meta.releaseInfo || "";
+        el.streams.innerHTML = "";
+        state.currentStreamUrl = "";
+        destroyPlayer();
+        setOverlay(true, "Fetching stream links...", "");
+        el.playerBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+        var type = meta.type || state.activeCatalog.type;
+        var endpoint = state.baseUrl + "/stream/" + encodeURIComponent(type) + "/" + encodeURIComponent(meta.id) + ".json";
+
+        fetch(endpoint)
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            var list = Array.isArray(data.streams) ? data.streams : [];
+            var streams = list.filter(function (s) { return !isPremium(s); });
+
+            if (streams.length === 0) {
+              setOverlay(true, "No free streams available", "This event has no active non-premium links right now.");
+              return;
+            }
+
+            streams.forEach(function (s, idx) {
+              var btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "chip";
+              btn.innerHTML = "<strong>" + esc(s.name || ("Stream " + (idx + 1))) + "</strong><div class=\"sub\">" + esc(s.title || s.description || "") + "</div>";
+              btn.addEventListener("click", function () { playStream(s, btn); });
+              el.streams.appendChild(btn);
+              if (idx === 0) playStream(s, btn);
+            });
+          })
+          .catch(function () {
+            setOverlay(true, "Failed to load streams", "Could not reach the stream provider.");
+          });
+      }
+
+      function renderGrid() {
+        var q = el.search.value.trim().toLowerCase();
+        var visible = state.metas
+          .filter(function (m) { return !isPremium(m); })
+          .filter(function (m) {
+            if (!q) return true;
+            return ([m.name, m.description].join(" ")).toLowerCase().indexOf(q) !== -1;
+          });
+
+        el.status.textContent = visible.length + " channels / matches available";
+        el.grid.innerHTML = "";
+
+        visible.forEach(function (meta) {
+          var card = document.createElement("button");
+          card.type = "button";
+          card.className = "card";
+          var posterUrl = isSafeHttpUrl(meta.poster) ? meta.poster.trim() : "";
+          var imgHtml = posterUrl ? "<img src=\"" + esc(posterUrl) + "\" alt=\"\" loading=\"lazy\" />" : "<span>LIVE</span>";
+          card.innerHTML =
+            "<div class=\"poster\">" + imgHtml + "</div>" +
+            "<div class=\"card-body\">" +
+              "<div class=\"card-title\">" + esc(meta.name || "Untitled") + "</div>" +
+              "<div class=\"card-desc\">" + esc(meta.description || meta.releaseInfo || "") + "</div>" +
+            "</div>";
+          card.addEventListener("click", function () { openEvent(meta); });
+          el.grid.appendChild(card);
+        });
+      }
+
+      function loadCatalog(cat) {
+        state.activeCatalog = cat;
+        var tabs = el.tabs.querySelectorAll(".tab");
+        for (var i = 0; i < tabs.length; i++) {
+          tabs[i].classList.toggle("active", tabs[i].getAttribute("data-id") === (cat.type + ":" + cat.id));
+        }
+        el.status.textContent = "Loading catalog...";
+        el.grid.innerHTML = "";
+
+        var url = state.baseUrl + "/catalog/" + encodeURIComponent(cat.type) + "/" + encodeURIComponent(cat.id) + ".json";
+        fetch(url)
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            state.metas = Array.isArray(data.metas) ? data.metas : [];
+            renderGrid();
+          })
+          .catch(function () {
+            el.status.textContent = "Could not load catalog from provider.";
+          });
+      }
+
+      function connectManifest(manifestUrl) {
+        el.status.textContent = "Connecting to feed...";
+        var clean = manifestUrl.replace(/^stremio:\/\//i, "https://");
+        state.baseUrl = clean.replace(/\/manifest\.json$/i, "");
+
+        fetch(clean)
+          .then(function (res) { return res.json(); })
+          .then(function (manifest) {
+            el.sourceName.textContent = manifest.name || "Live Sports & TV";
+            var rawCats = Array.isArray(manifest.catalogs) ? manifest.catalogs : [];
+            state.catalogs = rawCats.filter(function (c) { return c && c.type && c.id; });
+
+            el.tabs.innerHTML = "";
+            state.catalogs.forEach(function (cat) {
+              var tab = document.createElement("button");
+              tab.type = "button";
+              tab.className = "tab";
+              tab.setAttribute("data-id", cat.type + ":" + cat.id);
+              tab.textContent = cat.name || cat.id;
+              tab.addEventListener("click", function () { loadCatalog(cat); });
+              el.tabs.appendChild(tab);
+            });
+
+            if (state.catalogs.length > 0) {
+              loadCatalog(state.catalogs[0]);
+            } else {
+              el.status.textContent = "No catalogs found in manifest.";
+            }
+          })
+          .catch(function () {
+            el.status.textContent = "Failed to connect to manifest.";
+          });
+      }
+
+      async function boot() {
+        if (!isSafeHttpUrl(ENCRYPTED_FEED_URL)) {
+          el.status.textContent = "Set ENCRYPTED_FEED_URL in index.html first.";
+          return;
+        }
+
+        try {
+          var res = await fetch(ENCRYPTED_FEED_URL, { cache: "no-store" });
+          var envelope = await res.json();
+          var config = await decryptFeedsPayload(envelope, SECRET_PASSPHRASE);
+
+          state.hidePremium = config.hidePremium !== false;
+          state.feeds = Array.isArray(config.feeds) ? config.feeds.filter(function (f) { return f && f.url; }) : [];
+
+          if (state.feeds.length === 0) {
+            el.status.textContent = "No feeds inside decrypted config.";
+            return;
+          }
+
+          if (state.feeds.length > 1) {
+            el.sourceSelect.innerHTML = "";
+            state.feeds.forEach(function (f) {
+              var opt = document.createElement("option");
+              opt.value = f.url;
+              opt.textContent = f.label || "Feed";
+              el.sourceSelect.appendChild(opt);
+            });
+            el.sourceSelect.classList.remove("hidden");
+            el.sourceSelect.addEventListener("change", function () { connectManifest(el.sourceSelect.value); });
+          }
+
+          connectManifest(state.feeds[0].url);
+        } catch (_err) {
+          el.status.textContent = "Could not decrypt feed config. Check Gist URL and passphrase.";
+        }
+      }
+
+      el.copyLinkBtn.addEventListener("click", function () {
+        if (!state.currentStreamUrl) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(state.currentStreamUrl).then(function () {
+            el.copyLinkBtn.textContent = "Copied!";
+            setTimeout(function () { el.copyLinkBtn.textContent = "Copy Link"; }, 1500);
+          });
+        }
+      });
+
+      el.search.addEventListener("input", renderGrid);
+      el.refreshBtn.addEventListener("click", function () {
+        if (state.activeCatalog) loadCatalog(state.activeCatalog);
+      });
+      el.closePlayerBtn.addEventListener("click", function () {
+        destroyPlayer();
+        el.playerBox.classList.add("hidden");
+      });
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
